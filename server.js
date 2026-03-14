@@ -22,7 +22,6 @@ const pool = new Pool({
     rejectUnauthorized: false
   }
 })
-module.exports = pool
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
 
