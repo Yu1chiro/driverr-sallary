@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grab Tracker & Buku Kas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .spa-section { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .spa-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 pb-24 font-sans text-slate-800">
+
+    <div id="customToast" class="fixed top-5 left-1/2 transform -translate-x-1/2 px-4 py-3 rounded-xl shadow-xl transition-all duration-300 z-50 flex items-center gap-2 text-sm font-bold opacity-0 -translate-y-5 hidden pointer-events-none"></div>
+
+    <header class="bg-white p-5 shadow-sm sticky top-0 z-10 border-b border-slate-200">
+        <h1 class="text-xl font-bold text-slate-800" id="headerTitle">Dashboard Utama</h1>
+    </header>
+
+    <main class="p-4">
+        <section id="view-dashboard" class="spa-section active">
+            <div class="bg-blue-50 p-4 rounded-xl border border-blue-200 mb-6">
+                <p class="text-xs font-bold text-blue-700 mb-2"><i class="fas fa-sync-alt mr-1"></i> Sesuaikan Saldo Awal Grab</p>
+                <div class="flex gap-2 mb-2">
+                    <select id="syncWalletType" class="border p-2 rounded-lg text-sm bg-white w-1/3">
+                        <option value="CREDIT_APP">Saldo Kredit</option>
+                        <option value="CASH_APP">Dompet Tunai</option>
+                    </select>
+                    <input type="number" id="syncBalance" class="w-2/3 border p-2 rounded-lg text-sm bg-white" placeholder="Nominal Rp">
+                </div>
+                <button onclick="syncGrabCredit()" class="w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-blue-700 shadow-md">Update Saldo Aplikasi</button>
+            </div>
+
+            <h2 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wider">Status Saldo Aplikasi Grab</h2>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-gradient-to-br from-emerald-400 to-green-600 p-4 rounded-xl shadow-md text-white">
+                    <p class="text-[10px] font-bold uppercase opacity-80 mb-1"><i class="fas fa-wallet"></i> Dompet Tunai</p>
+                    <h3 class="text-lg font-bold" id="lblCashApp">Rp 0</h3>
+                </div>
+                <div class="bg-gradient-to-br from-indigo-500 to-blue-600 p-4 rounded-xl shadow-md text-white">
+                    <p class="text-[10px] font-bold uppercase opacity-80 mb-1"><i class="fas fa-mobile-alt"></i> Saldo Kredit</p>
+                    <h3 class="text-lg font-bold" id="lblCreditApp">Rp 0</h3>
+                </div>
+            </div>
+
+            <h2 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wider">Status Fisik & Rekening</h2>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1"><i class="fas fa-money-bill-wave text-green-500"></i> Uang Fisik</p>
+                    <h3 class="text-lg font-bold text-slate-700" id="lblCashHand">Rp 0</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1"><i class="fas fa-university text-purple-500"></i> Bank Pribadi</p>
+                    <h3 class="text-lg font-bold text-slate-700" id="lblBank">Rp 0</h3>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-order" class="spa-section">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 mb-4">
+                <form id="orderForm" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <select id="orderType" class="w-full border p-3 rounded-xl bg-slate-50 text-sm"><option value="Food">Grab Food</option><option value="Bike">Grab Bike</option><option value="Express">Grab Express</option></select>
+                        <select id="isCombined" class="w-full border p-3 rounded-xl bg-slate-50 text-sm" onchange="toggleOrderFields()"><option value="false">Single Order</option><option value="true">Order Gabungan</option></select>
+                    </div>
+                    
+                    <div id="singleOrderArea" class="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-2 gap-3">
+                        <select id="singlePayMethod" class="w-full border p-2 rounded-lg text-sm" onchange="calcSplit()"><option value="tunai">Tunai</option><option value="nontunai">Non-Tunai (OVO/Promo)</option></select>
+                        <input type="number" id="singleNominal" class="w-full border p-2 rounded-lg text-sm" placeholder="Total Argo (Rp)" oninput="calcSplit()">
+                    </div>
+
+                    <div id="combinedOrderArea" class="bg-slate-50 p-3 rounded-xl border border-slate-200 hidden space-y-2">
+                        <div class="grid grid-cols-2 gap-2"><select id="combPay1" class="w-full border p-2 rounded-lg text-xs" onchange="calcSplit()"><option value="tunai">Tunai</option><option value="nontunai">Non-Tunai</option></select><input type="number" id="combNominal1" class="w-full border p-2 rounded-lg text-xs" placeholder="Argo 1 (Rp)" oninput="calcSplit()"></div>
+                        <div class="grid grid-cols-2 gap-2"><select id="combPay2" class="w-full border p-2 rounded-lg text-xs" onchange="calcSplit()"><option value="tunai">Tunai</option><option value="nontunai">Non-Tunai</option></select><input type="number" id="combNominal2" class="w-full border p-2 rounded-lg text-xs" placeholder="Argo 2 (Rp)" oninput="calcSplit()"></div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Sallary / Pendapatan Driver (Tertulis di Aplikasi)</label>
+                        <input type="number" id="pendapatanDriver" class="w-full border border-green-200 p-3 rounded-xl bg-green-50 text-green-700 text-sm font-bold" required placeholder="Contoh: 8000" oninput="calcSplit()">
+                    </div>
+
+                    <div id="splitPreview" class="bg-slate-800 text-white p-3 rounded-xl hidden text-sm shadow-lg border border-slate-700">
+                        <div class="flex justify-between items-center border-b border-slate-600 pb-2 mb-2">
+                            <span class="text-slate-400 text-xs">Potongan / Margin Grab:</span>
+                            <span id="previewPotongan" class="font-bold text-red-400">Rp 0</span>
+                        </div>
+                        <p class="text-[10px] text-slate-300 italic" id="previewMutasiText"></p>
+                    </div>
+
+                    <button type="submit" class="w-full bg-slate-800 text-white font-bold py-3.5 rounded-xl hover:bg-slate-900 shadow-lg shadow-slate-300">Simpan Kalkulasi</button>
+                </form>
+            </div>
+
+            <h3 class="text-sm font-bold text-slate-500 mb-2 mt-6 uppercase">Riwayat Order (Grab)</h3>
+            <div id="listOrders" class="space-y-2"></div>
+        </section>
+
+        <section id="view-budget" class="spa-section">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 mb-4">
+                <form id="budgetForm" class="space-y-4">
+                    <input type="datetime-local" id="budgetDate" class="w-full border p-3 rounded-xl bg-slate-50 text-sm" required>
+                    <div class="grid grid-cols-2 gap-3">
+                        <select id="budgetType" class="w-full border p-3 rounded-xl bg-slate-50 text-sm" onchange="updateCategories()"><option value="EXPENSE">Pengeluaran</option><option value="INCOME">Pemasukan</option></select>
+                        <select id="budgetWallet" class="w-full border p-3 rounded-xl bg-slate-50 text-sm"><option value="CASH_HAND">Uang Tunai Fisik</option><option value="BANK">Rekening Bank</option></select>
+                    </div>
+                    <select id="budgetCategory" class="w-full border p-3 rounded-xl bg-slate-50 text-sm"></select>
+                    <input type="number" id="budgetAmount" class="w-full border p-3 rounded-xl bg-slate-50 text-sm" required placeholder="Nominal (Rp)">
+                    <input type="text" id="budgetNotes" class="w-full border p-3 rounded-xl bg-slate-50 text-sm" placeholder="Catatan Tambahan (Opsional)">
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200">Catat Buku Kas</button>
+                </form>
+            </div>
+
+            <h3 class="text-sm font-bold text-slate-500 mb-2 mt-6 uppercase">Riwayat Buku Kas</h3>
+            <div id="listBudgets" class="space-y-2"></div>
+        </section>
+    </main>
+
+    <div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm shadow-2xl transform scale-95 transition-transform duration-300" id="detailModalContent">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800" id="modalTitle">Detail Transaksi</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-3 text-sm text-slate-600" id="modalBody">
+                </div>
+            <div class="p-4 bg-slate-50 rounded-b-2xl text-center">
+                <button onclick="closeModal()" class="w-full bg-slate-200 text-slate-700 font-bold py-2 rounded-xl hover:bg-slate-300">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="fixed bottom-0 w-full bg-white border-t border-slate-200 flex justify-around p-2 pb-4 text-slate-400 z-20">
+        <button onclick="navigate('dashboard', 'Dashboard', this)" class="nav-btn w-16 flex flex-col items-center text-blue-600"><i class="fas fa-home text-xl mb-1 mt-1"></i><span class="text-[10px] font-bold">Home</span></button>
+        <button onclick="navigate('order', 'Orders', this)" class="nav-btn w-16 flex flex-col items-center hover:text-blue-600"><i class="fas fa-motorcycle text-xl mb-1 mt-1"></i><span class="text-[10px] font-bold">Orders</span></button>
+        <button onclick="navigate('budget', 'Buku Kas', this)" class="nav-btn w-16 flex flex-col items-center hover:text-blue-600"><i class="fas fa-book text-xl mb-1 mt-1"></i><span class="text-[10px] font-bold">Buku Kas</span></button>
+    </nav>
+
+    <script>
+        const formatRp = (angka) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+        const formatDate = (isoStr) => new Date(isoStr).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit'});
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('customToast');
+            toast.className = `fixed top-5 left-1/2 transform -translate-x-1/2 px-4 py-3 rounded-xl shadow-xl transition-all duration-300 z-50 flex items-center gap-2 text-sm font-bold ${type === 'success' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-red-100 text-red-800 border border-red-200'}`;
+            toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i> <span>${message}</span>`;
+            toast.classList.remove('hidden', 'opacity-0', '-translate-y-5');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-5');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        async function fetchWithAuth(url, options = {}) {
+            const res = await fetch(url, options);
+            if (res.status === 401) { window.location.href = '/'; throw new Error('Unauthorized'); }
+            return res.json();
+        }
+
+        function navigate(viewId, title, btnElement = null) {
+            document.querySelectorAll('.spa-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewId}`).classList.add('active');
+            document.getElementById('headerTitle').innerText = title;
+            if(btnElement) {
+                document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('text-blue-600'));
+                btnElement.classList.add('text-blue-600');
+            }
+            if(viewId === 'dashboard') fetchSummary();
+            if(viewId === 'order') loadOrders();
+            if(viewId === 'budget') {
+                const now = new Date();
+                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                document.getElementById('budgetDate').value = now.toISOString().slice(0, 16);
+                loadBudgets();
+            }
+        }
+
+        async function fetchSummary() {
+            try {
+                const result = await fetchWithAuth('/api/summary');
+                if (result.success) {
+                    result.wallets.forEach(w => {
+                        if (w.wallet_type === 'CASH_HAND') document.getElementById('lblCashHand').innerText = formatRp(w.balance);
+                        else if (w.wallet_type === 'CASH_APP') document.getElementById('lblCashApp').innerText = formatRp(w.balance);
+                        else if (w.wallet_type === 'CREDIT_APP') document.getElementById('lblCreditApp').innerText = formatRp(w.balance);
+                        else if (w.wallet_type === 'BANK') document.getElementById('lblBank').innerText = formatRp(w.balance);
+                    });
+                }
+            } catch (e) { console.error("Session expired"); }
+        }
+
+        async function syncGrabCredit() {
+            const balance = document.getElementById('syncBalance').value;
+            const type = document.getElementById('syncWalletType').value;
+            if(!balance) return showToast('Masukkan nominal saldo!', 'error');
+            
+            await fetchWithAuth('/api/wallets/sync', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ balance: Number(balance), type })
+            });
+            document.getElementById('syncBalance').value = '';
+            fetchSummary();
+            showToast('Saldo berhasil diupdate!');
+        }
+
+        function toggleOrderFields() {
+            const isComb = document.getElementById('isCombined').value === 'true';
+            document.getElementById('singleOrderArea').classList.toggle('hidden', isComb);
+            document.getElementById('combinedOrderArea').classList.toggle('hidden', !isComb);
+            calcSplit();
+        }
+
+        function getNominals() {
+            const isComb = document.getElementById('isCombined').value === 'true';
+            let t = 0, nt = 0;
+            if(!isComb) {
+                const val = Number(document.getElementById('singleNominal').value)||0;
+                document.getElementById('singlePayMethod').value === 'tunai' ? t+=val : nt+=val;
+            } else {
+                const v1 = Number(document.getElementById('combNominal1').value)||0;
+                const v2 = Number(document.getElementById('combNominal2').value)||0;
+                document.getElementById('combPay1').value === 'tunai' ? t+=v1 : nt+=v1;
+                document.getElementById('combPay2').value === 'tunai' ? t+=v2 : nt+=v2;
+            }
+            return { tunai: t, nonTunai: nt };
+        }
+
+        function calcSplit() {
+            const nom = getNominals();
+            const totalArgo = nom.tunai + nom.nonTunai;
+            const pendDriver = Number(document.getElementById('pendapatanDriver').value)||0;
+            
+            const previewBox = document.getElementById('splitPreview');
+            
+            if (totalArgo > 0 && pendDriver > 0) {
+                previewBox.classList.remove('hidden');
+                const potonganGrab = totalArgo - pendDriver;
+                document.getElementById('previewPotongan').innerText = formatRp(potonganGrab);
+                
+                const selisih = pendDriver - nom.tunai;
+                let textMutasi = "";
+                if (selisih > 0) {
+                    textMutasi = `Grab akan menambahkan <b>${formatRp(selisih)}</b> ke Dompet Tunai lu.`;
+                } else if (selisih < 0) {
+                    textMutasi = `Grab akan menyedot <b>${formatRp(Math.abs(selisih))}</b> dari Saldo Kredit lu.`;
+                } else {
+                    textMutasi = "Argo dan Gaji seimbang, tidak ada mutasi dompet aplikasi.";
+                }
+                document.getElementById('previewMutasiText').innerHTML = textMutasi;
+            } else {
+                previewBox.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nom = getNominals();
+            try {
+                await fetchWithAuth('/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        order_type: document.getElementById('orderType').value,
+                        is_combined: document.getElementById('isCombined').value === 'true',
+                        nominal_tunai: nom.tunai,
+                        nominal_nontunai: nom.nonTunai,
+                        pendapatan_driver: Number(document.getElementById('pendapatanDriver').value)
+                    })
+                });
+                document.getElementById('orderForm').reset();
+                document.getElementById('splitPreview').classList.add('hidden');
+                loadOrders();
+                showToast('Order tersimpan! Saldo diupdate akurat.');
+            } catch (e) { showToast("Terjadi kesalahan sistem.", "error"); }
+        });
+
+        let ordersData = [];
+        
+        function openDetailModal(id) {
+            const o = ordersData.find(x => x.id === id);
+            if(!o) return;
+            
+            const totalArgo = Number(o.nominal_tunai) + Number(o.nominal_nontunai);
+            const persenGrab = ((Number(o.potongan_grab) / totalArgo) * 100).toFixed(1);
+            const persenDriver = ((Number(o.pendapatan_driver) / totalArgo) * 100).toFixed(1);
+
+            document.getElementById('modalTitle').innerText = `${o.order_type} ${o.is_combined ? '(Gabungan)' : ''}`;
+            document.getElementById('modalBody').innerHTML = `
+                <div class="flex justify-between border-b pb-2"><span class="text-slate-400">Total Argo (Customer Bayar)</span> <span class="font-bold">${formatRp(totalArgo)}</span></div>
+                <div class="flex justify-between border-b pb-2"><span class="text-slate-400">Potongan/Margin Grab</span> <span class="font-bold text-red-500">-${formatRp(o.potongan_grab)}</span></div>
+                <div class="flex justify-between pb-2"><span class="text-slate-400 font-bold">Sallary Driver</span> <span class="font-bold text-green-600">${formatRp(o.pendapatan_driver)}</span></div>
+                
+                <div class="bg-slate-100 p-3 rounded-lg border border-slate-200 mt-2 mb-3">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase mb-2">Transparansi Keuntungan</p>
+                    <div class="w-full bg-red-400 rounded-full h-2 mb-1 flex overflow-hidden">
+                        <div class="bg-green-500 h-2" style="width: ${persenDriver}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] font-bold">
+                        <span class="text-green-700">Driver: ${persenDriver}%</span>
+                        <span class="text-red-600">Grab: ${persenGrab}%</span>
+                    </div>
+                </div>
+
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 space-y-2">
+                    <p class="text-[10px] font-bold text-blue-800 uppercase border-b border-blue-200 pb-1">Distribusi Dompet Transaksi Ini</p>
+                    <div class="flex justify-between text-xs"><span>(+) Masuk Uang Fisik</span> <span class="font-bold text-green-600">${formatRp(o.nominal_tunai)}</span></div>
+                    <div class="flex justify-between text-xs"><span>(+) Masuk Dompet Tunai (Gaji)</span> <span class="font-bold text-green-600">${formatRp(o.mutasi_cash_app)}</span></div>
+                    <div class="flex justify-between text-xs"><span>(-) Sedot Saldo Kredit (Potongan)</span> <span class="font-bold text-red-500">${formatRp(o.mutasi_credit_app)}</span></div>
+                </div>
+            `;
+            
+            const modal = document.getElementById('detailModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('detailModalContent').classList.remove('scale-95'), 10);
+        }
+
+        function closeModal() {
+            document.getElementById('detailModalContent').classList.add('scale-95');
+            setTimeout(() => document.getElementById('detailModal').classList.add('hidden'), 200);
+        }
+
+        async function loadOrders() {
+            try {
+                const data = await fetchWithAuth('/api/orders');
+                ordersData = data.data;
+                document.getElementById('listOrders').innerHTML = data.data.map(o => `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">${o.order_type} ${o.is_combined ? '<span class="bg-blue-100 text-blue-700 px-1 rounded text-[10px] ml-1">Gabungan</span>' : ''}</p>
+                                <p class="text-[10px] text-slate-400 mt-1">${formatDate(o.order_date)}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] text-slate-400">Sallary:</p>
+                                <p class="text-sm font-bold text-green-600">+${formatRp(o.pendapatan_driver)}</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mt-3 pt-3 border-t border-slate-50">
+                            <button onclick="openDetailModal(${o.id})" class="flex-1 bg-slate-50 text-slate-600 text-[10px] font-bold py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 transition"><i class="fas fa-list-ul mr-1"></i> Rincian Info</button>
+                            <button onclick="delOrder(${o.id})" class="w-auto px-4 bg-red-50 text-red-500 text-[10px] font-bold py-1.5 rounded-lg border border-red-100 hover:bg-red-100 transition"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) { console.error("Failed loading orders"); }
+        }
+
+        async function delOrder(id) {
+            if(!confirm('Yakin hapus order ini? Saldo akan di-rollback ke angka semula.')) return;
+            await fetchWithAuth(`/api/orders/${id}`, { method: 'DELETE' });
+            loadOrders();
+            showToast('Riwayat dihapus & Saldo di-rollback!');
+        }
+
+        // --- BUDGET ---
+        const catList = {
+            EXPENSE: ['Bensin', 'Makan / Jajan', 'Cicilan Motor', 'Servis Motor', 'Kuota Internet', 'Kebutuhan Rumah', 'Lainnya'],
+            INCOME: ['Gaji/Pencairan Grab', 'Pendapatan Lain', 'Sumbangan']
+        };
+        function updateCategories() {
+            const t = document.getElementById('budgetType').value;
+            document.getElementById('budgetCategory').innerHTML = catList[t].map(c => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        document.getElementById('budgetForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await fetchWithAuth('/api/budgets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        transaction_date: new Date(document.getElementById('budgetDate').value).toISOString(),
+                        transaction_type: document.getElementById('budgetType').value,
+                        wallet_affected: document.getElementById('budgetWallet').value,
+                        category: document.getElementById('budgetCategory').value,
+                        amount: Number(document.getElementById('budgetAmount').value),
+                        notes: document.getElementById('budgetNotes').value
+                    })
+                });
+                document.getElementById('budgetForm').reset();
+                updateCategories();
+                loadBudgets();
+                showToast('Catatan Buku Kas disimpan!');
+            } catch(e) { showToast("Terjadi kesalahan.", "error"); }
+        });
+
+        async function loadBudgets() {
+            try {
+                const data = await fetchWithAuth('/api/budgets');
+                document.getElementById('listBudgets').innerHTML = data.data.map(b => `
+                    <div class="bg-white p-3 rounded-xl shadow-sm flex justify-between items-center border border-slate-100">
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">${b.category}</p>
+                            <p class="text-[10px] text-slate-500">${formatDate(b.transaction_date)} | ${b.wallet_affected === 'CASH_HAND' ? 'Uang Tunai' : 'Rekening Bank'}</p>
+                            <p class="text-[10px] italic text-slate-400 mt-1">${b.notes}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-bold ${b.transaction_type==='INCOME' ? 'text-green-600' : 'text-red-500'}">
+                                ${b.transaction_type==='INCOME' ? '+' : '-'}${formatRp(b.amount)}
+                            </p>
+                            <button onclick="delBudget(${b.id})" class="text-[10px] text-red-500 underline mt-1 border-none bg-transparent cursor-pointer">Hapus</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch(e) { console.error("Failed loading budgets"); }
+        }
+
+        async function delBudget(id) {
+            if(!confirm('Hapus pencatatan ini? Saldo akan dikembalikan otomatis.')) return;
+            await fetchWithAuth(`/api/budgets/${id}`, { method: 'DELETE' });
+            loadBudgets();
+            showToast('Pencatatan dihapus.');
+        }
+
+        window.onload = () => {
+            updateCategories();
+            fetchSummary();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 h-screen flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm border-t-4 border-green-500">
+        <h2 class="text-2xl font-bold text-center mb-6 text-slate-800">Grab <span class="text-green-500">Tracker</span></h2>
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-slate-600 text-sm font-bold mb-2">PIN Akses</label>
+                <input type="password" id="pin" class="w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-slate-50" required placeholder="Masukkan PIN">
+            </div>
+            <button type="submit" class="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 transition shadow-lg shadow-green-200">Akses Dashboard</button>
+        </form>
+        <p id="errorMsg" class="text-red-500 text-sm mt-4 hidden text-center bg-red-50 p-2 rounded-lg"></p>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const pin = document.getElementById('pin').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin })
+            });
+            const data = await res.json();
+            if (data.success) window.location.href = '/dashboard';
+            else {
+                const err = document.getElementById('errorMsg');
+                err.textContent = data.message;
+                err.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
